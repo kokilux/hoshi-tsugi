@@ -14,6 +14,7 @@ import {
   getStageBlueprint,
   isAwakeningStage,
   isBossStage,
+  isCampaignFinale,
   isConstellationStage,
   stagePearlDamage,
 } from './kintsugiData';
@@ -244,6 +245,7 @@ export interface KintsugiCallbacks {
   onPrologueDismissed: () => void;
   onStageCleared: (info: StageClearInfo) => void;
   onRunPersist: (snap: RunSnapshot) => void;
+  onAtlasComplete: (info: { stage: number; longestChain: number; pearlCount: number; title: string }) => void;
 }
 
 export class KintsugiCanvasEngine {
@@ -2251,16 +2253,17 @@ export class KintsugiCanvasEngine {
     sound.playActComplete();
 
     const bossJustCleared = isBossStage(this.stage);
-    this.pendingAwakening = isAwakeningStage(this.stage);
+    const finale = isCampaignFinale(this.stage);
+    this.pendingAwakening = finale ? false : isAwakeningStage(this.stage);
     this.awakeningSeals = this.pendingAwakening ? 0 : (this.stage % 3);
 
     this.phase = 'CLEARED';
-    this.clearHoldMax = bossJustCleared ? 16 : isConstellationStage(this.stage) ? 14 : 10;
+    this.clearHoldMax = finale ? 4.2 : bossJustCleared ? 16 : isConstellationStage(this.stage) ? 14 : 10;
     this.transitionTimer = this.clearHoldMax;
     this.clearBurstTimer = 0.9;
-    this.shakeTimer = Math.max(this.shakeTimer, 0.22);
-    this.shakeAmp = Math.max(this.shakeAmp, bossJustCleared ? 7 : 4);
-    this.veilAlpha = bossJustCleared ? 0.28 : 0.16;
+    this.shakeTimer = Math.max(this.shakeTimer, finale ? 0.45 : 0.22);
+    this.shakeAmp = Math.max(this.shakeAmp, finale ? 9 : bossJustCleared ? 7 : 4);
+    this.veilAlpha = finale ? 0.38 : bossJustCleared ? 0.28 : 0.16;
     this.veilColor = this.skin.pearlCore;
 
     for (let i = 0; i < (bossJustCleared ? 4 : 2); i++) {
@@ -2275,15 +2278,16 @@ export class KintsugiCanvasEngine {
       });
     }
     this.burstPorcelainShards(TABLET_W * 0.5, TABLET_H * 0.4, bossJustCleared ? 28 : 16, bossJustCleared);
-    for (let i = 0; i < 18; i++) {
-      const ang = (i / 18) * Math.PI * 2;
+    const sparkN = finale ? 36 : 18;
+    for (let i = 0; i < sparkN; i++) {
+      const ang = (i / sparkN) * Math.PI * 2;
       this.sparks.push({
         x: TABLET_W * 0.5,
         y: TABLET_H * 0.4,
         vx: Math.cos(ang) * (70 + Math.random() * 90),
         vy: Math.sin(ang) * (70 + Math.random() * 90) - 30,
         life: 0.45 + Math.random() * 0.25,
-        maxLife: 0.7,
+        maxLife: finale ? 1.1 : 0.7,
         isVermilion: false,
       });
     }
@@ -2305,6 +2309,17 @@ export class KintsugiCanvasEngine {
   }
 
   private finishClearHold(): void {
+    if (isCampaignFinale(this.stage)) {
+      this.phase = 'INTERLUDE';
+      this.emitHud();
+      this.cb.onAtlasComplete({
+        stage: this.stage,
+        longestChain: this.longestChainInRun,
+        pearlCount: this.getBasePearlCount(),
+        title: this.currentBlueprint.title,
+      });
+      return;
+    }
     if (this.pendingAwakening) {
       this.pendingAwakening = false;
       this.phase = 'INTERLUDE';
@@ -2863,15 +2878,26 @@ export class KintsugiCanvasEngine {
     this.drawComboAstrolabe(ctx);
 
     if (this.phase === 'CLEARED') {
-      const pop = Math.min(1, 1.2 - this.transitionTimer * 0.35);
+      const finale = isCampaignFinale(this.stage);
+      const pop = Math.min(1, 1.2 - this.transitionTimer * (finale ? 0.55 : 0.35));
       ctx.save();
       this.drawStageFigure(ctx, TABLET_W * 0.5, TABLET_H * 0.34, 240, 170, 0.55 + 0.4 * pop);
-      ctx.globalAlpha = 0.9 * Math.min(1, pop);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = this.skin.ink;
-      ctx.font = this.font('400', 22);
-      ctx.fillText(this.currentBlueprint.title, TABLET_W * 0.5, TABLET_H * 0.52);
+      if (finale) {
+        ctx.globalAlpha = 0.5 * Math.min(1, pop);
+        ctx.fillStyle = this.skin.gold;
+        ctx.font = this.font('400', 88);
+        ctx.fillText('還', TABLET_W * 0.5, TABLET_H * 0.22);
+        ctx.globalAlpha = 0.7 * Math.min(1, pop);
+        ctx.font = this.font('400', 13, true);
+        ctx.fillText('八十八の図', TABLET_W * 0.5, TABLET_H * 0.58);
+      } else {
+        ctx.globalAlpha = 0.9 * Math.min(1, pop);
+        ctx.fillStyle = this.skin.ink;
+        ctx.font = this.font('400', 22);
+        ctx.fillText(this.currentBlueprint.title, TABLET_W * 0.5, TABLET_H * 0.52);
+      }
       ctx.restore();
     }
 

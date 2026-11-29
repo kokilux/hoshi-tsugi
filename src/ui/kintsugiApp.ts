@@ -9,7 +9,9 @@ import {
   clearRun,
   constellationForStage,
   getStageBlueprint,
+  CAMPAIGN_LENGTH,
   isBossStage,
+  isCampaignFinale,
   isGrandBossStage,
   isMidBossStage,
   isNightUnlocked,
@@ -51,11 +53,15 @@ export class KintsugiApp {
     this.applyTheme();
     this.renderMenu('home');
     this.bindLifecycle();
+    if (new URLSearchParams(location.search).has('epilogue')) {
+      requestAnimationFrame(() => this.renderAtlasComplete());
+    }
 
     (window as unknown as Record<string, unknown>).__KINTSUGI__ = {
       app: this,
       engine: this.engine,
       getRecord: () => this.record,
+      showAtlasComplete: () => this.renderAtlasComplete(),
     };
 
     window.addEventListener('resize', () => this.fitStage());
@@ -202,6 +208,7 @@ export class KintsugiApp {
         this.playing = false;
         this.renderBrokenModal(stageReached, longestChain);
       },
+      onAtlasComplete: (info) => this.handleAtlasComplete(info),
     });
 
     this.fitStage();
@@ -300,9 +307,111 @@ export class KintsugiApp {
   private handleStageCleared(info: StageClearInfo): void {
     const result = noteClear(this.record, info);
     saveRecord(this.record);
+    if (isCampaignFinale(info.stage)) {
+      sound.playAtlasReturn();
+      return;
+    }
     if (result.newNight || result.newChain || result.newFigure) sound.playRecordBreak();
     this.renderClearToast(info, result);
     noteStageClearedForAds();
+  }
+
+  private handleAtlasComplete(info: {
+    stage: number;
+    longestChain: number;
+    pearlCount: number;
+    title: string;
+  }): void {
+    this.record.atlasComplete = true;
+    if (info.stage > this.record.highestCleared) this.record.highestCleared = info.stage;
+    if (info.longestChain > this.record.longestResonance) {
+      this.record.longestResonance = info.longestChain;
+    }
+    saveRecord(this.record);
+    this.run = null;
+    clearRun();
+    this.playing = false;
+    this.renderAtlasComplete();
+  }
+
+  private atlasSkySvg(): string {
+    const stars = [
+      [124, 28],
+      [188, 48],
+      [62, 72],
+      [156, 92],
+      [98, 118],
+      [210, 110],
+      [44, 142],
+      [168, 158],
+    ];
+    const edges: Array<[number, number]> = [
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [3, 4],
+      [3, 5],
+      [4, 6],
+      [5, 7],
+      [4, 7],
+    ];
+    const lines = edges
+      .map(
+        ([a, b], i) =>
+          `<line x1="${stars[a][0]}" y1="${stars[a][1]}" x2="${stars[b][0]}" y2="${stars[b][1]}" style="animation-delay:${0.12 + i * 0.08}s"/>`
+      )
+      .join('');
+    const dots = stars
+      .map(
+        ([x, y], i) =>
+          `<circle class="atlas-star" cx="${x}" cy="${y}" r="${i === 3 ? 3.4 : 2.2}" style="animation-delay:${0.28 + i * 0.06}s"/>`
+      )
+      .join('');
+    return `<svg class="atlas-sky" viewBox="0 0 248 186" width="248" height="186" aria-hidden="true">${lines}${dots}</svg>`;
+  }
+
+  private renderAtlasComplete(): void {
+    sound.unlock();
+    sound.playAtlasReturn();
+    const host = this.frame.querySelector('#ceremony-host') as HTMLElement;
+    const nights = Math.max(1, this.record.runsPlayed);
+    host.innerHTML = `
+      <div class="ceremony-modal atlas-return" data-testid="atlas-complete">
+        <div class="epilogue-box atlas-return-box">
+          <div class="epilogue-stamp gold">全天還</div>
+          <div class="atlas-return-kicker">OCTOGINTA OCTO</div>
+          <div class="ceremony-title">図が還った</div>
+          <p class="atlas-return-blurb">落ちた星は、みな金で継がれた。<br>八十八の座が、夜に戻った。</p>
+          ${this.atlasSkySvg()}
+          <div class="epilogue-metrics atlas-return-metrics">
+            <div>縫った図<strong>${this.record.totalClears}</strong></div>
+            <div>最長の結星<strong>${this.record.longestResonance}</strong></div>
+            <div>開いた夜<strong>${nights}</strong></div>
+          </div>
+          <p class="atlas-return-note">図譜に、すべての座が残る。</p>
+          <button class="prologue-trigger-btn" id="btn-atlas-nights" data-testid="btn-atlas-nights">図譜をひらく</button>
+          <button class="home-link dim" id="btn-atlas-again">もう一度、縫う</button>
+          <button class="home-link dim" id="btn-atlas-home">図へ戻る</button>
+        </div>
+      </div>
+    `;
+
+    host.querySelector('#btn-atlas-nights')?.addEventListener('click', () => {
+      this.clearCeremonyModal();
+      this.playing = false;
+      this.engine.preparePrologue();
+      this.renderMenu('nights');
+    });
+    host.querySelector('#btn-atlas-again')?.addEventListener('click', () => {
+      sound.playKintsugiConvergence();
+      this.clearCeremonyModal();
+      this.startNewNight(1);
+    });
+    host.querySelector('#btn-atlas-home')?.addEventListener('click', () => {
+      this.clearCeremonyModal();
+      this.goHome(false);
+    });
   }
 
   private fitStage(): void {
@@ -487,20 +596,23 @@ export class KintsugiApp {
       ? `<button class="home-link dim" id="btn-continue" data-testid="btn-continue">つづき　${getStageBlueprint(this.run.stage).title}</button>`
       : '';
 
+    const returned = this.record.atlasComplete;
     this.renderMenuHost(`
       <div class="prologue-veil" data-testid="prologue-veil">
         <div class="home-main">
+          ${returned ? '<div class="epilogue-stamp gold home-atlas-seal">全天還</div>' : ''}
           <div class="atlas-title">星継</div>
           <div class="atlas-rule"></div>
-          <div class="atlas-blurb">落ちた星を金で縫い、<br>図に還す。</div>
+          <div class="atlas-blurb">${returned ? '八十八の図は、還った。' : '落ちた星を金で縫い、<br>図に還す。'}</div>
           <div class="atlas-record">${recLine}${last ? `　${last.title}` : ''}</div>
         </div>
         <div class="home-actions">
-          <button class="prologue-trigger-btn" id="btn-open-curtain" data-testid="btn-open-curtain">はじめる</button>
+          <button class="prologue-trigger-btn" id="btn-open-curtain" data-testid="btn-open-curtain">${returned ? 'もう一度、縫う' : 'はじめる'}</button>
           ${cont}
           <button class="home-link dim" id="btn-nights" data-testid="btn-nights">図譜</button>
           <button class="home-link dim" id="btn-records">記録</button>
           <button class="home-link dim privacy-link" id="btn-privacy">プライバシー</button>
+          ${returned ? '<button class="home-link dim" id="btn-rewatch-atlas">還った夜</button>' : ''}
         </div>
       </div>
     `);
@@ -523,6 +635,10 @@ export class KintsugiApp {
       sound.unlock();
       sound.playThreadTick(1);
       this.renderMenu('privacy');
+    });
+    this.frame.querySelector('#btn-rewatch-atlas')?.addEventListener('click', () => {
+      sound.unlock();
+      this.renderAtlasComplete();
     });
   }
 
@@ -640,6 +756,7 @@ export class KintsugiApp {
           <div><span>最長の結星</span><strong>${this.record.longestResonance}</strong></div>
           <div><span>縫った図</span><strong>${this.record.totalClears}</strong></div>
           <div><span>開いた夜</span><strong>${this.record.runsPlayed}</strong></div>
+          ${this.record.atlasComplete ? '<div><span>全天</span><strong>還</strong></div>' : ''}
         </div>
         <div class="rank-head">結星 順位</div>
         <div class="rank-list">${rows || '<p class="menu-lead">まだ図がない。</p>'}</div>

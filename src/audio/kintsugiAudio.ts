@@ -307,6 +307,39 @@ class KintsugiAudioEngine {
     });
   }
 
+  /** 八十八座が還ったとき。鉢の残響を長く。 */
+  public playAtlasReturn(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const bowl = ctx.createOscillator();
+    const bowlG = ctx.createGain();
+    bowl.type = 'sine';
+    bowl.frequency.setValueAtTime(196.0, now);
+    bowl.frequency.exponentialRampToValueAtTime(98.0, now + 2.4);
+    bowlG.gain.setValueAtTime(0.16, now);
+    bowlG.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+    bowl.connect(bowlG);
+    bowlG.connect(ctx.destination);
+    bowl.start(now);
+    bowl.stop(now + 2.7);
+
+    [293.66, 440.0, 587.33, 739.99, 880.0, 1174.66, 1760.0].forEach((hz, i) => {
+      const t = now + 0.18 + i * 0.11;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i < 3 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.07, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 1.15);
+    });
+  }
+
   public playRecordBreak(): void {
     const ctx = this.ensure();
     if (!ctx) return;
