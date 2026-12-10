@@ -20,6 +20,11 @@ export {
   atlasFigure,
 } from './constellations';
 
+/** 八十八座×3図。ここを縫い終えると全天が還る。 */
+export function isCampaignFinale(stage: number): boolean {
+  return stage >= CAMPAIGN_LENGTH;
+}
+
 export type AbilityId =
   | 'pearl_surge'
   | 'twin_ring'
@@ -341,6 +346,7 @@ export interface KintsugiRecord {
   ledger: LedgerEntry[];
   peakClearPearls: number;
   peakOrbPearls: number;
+  atlasComplete: boolean;
 }
 
 export interface RunSnapshot {
@@ -399,6 +405,7 @@ export function emptyRecord(): KintsugiRecord {
     ledger: [],
     peakClearPearls: 0,
     peakOrbPearls: 0,
+    atlasComplete: false,
   };
 }
 
@@ -422,6 +429,7 @@ export function loadRecord(): KintsugiRecord {
         ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
         peakClearPearls: parsed.peakClearPearls ?? 0,
         peakOrbPearls: parsed.peakOrbPearls ?? 0,
+        atlasComplete: Boolean(parsed.atlasComplete) || (parsed.highestCleared ?? 0) >= CAMPAIGN_LENGTH,
       };
     }
   } catch {

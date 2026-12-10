@@ -302,6 +302,19 @@ body {
   gap: 2px;
   margin-top: auto;
   width: 100%;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.privacy-link {
+  font-size: 12px !important;
+  letter-spacing: 0.2em !important;
+  opacity: 0.62;
+  margin-top: 8px;
+}
+
+a.home-link {
+  text-decoration: none;
+  display: block;
 }
 
 .home-link,
@@ -839,6 +852,91 @@ body {
   color: var(--cinnabar);
   border: 1px solid var(--cinnabar);
   padding: 2px 10px;
+}
+
+.epilogue-stamp.gold {
+  color: var(--lamp);
+  border-color: var(--lamp);
+}
+
+.home-atlas-seal {
+  margin-bottom: 14px;
+}
+
+.ceremony-modal.atlas-return {
+  background: color-mix(in srgb, var(--night) 88%, transparent);
+  overflow-y: auto;
+}
+
+.atlas-return-box {
+  gap: 10px;
+}
+
+.atlas-return-kicker {
+  font-family: var(--ui);
+  font-style: italic;
+  font-size: 11px;
+  letter-spacing: 0.38em;
+  color: var(--lamp);
+}
+
+.atlas-return-blurb {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--paper-dim);
+  letter-spacing: 0.06em;
+}
+
+.atlas-return-metrics {
+  margin-top: 4px;
+}
+
+.atlas-return-note {
+  margin: 0;
+  font-family: var(--ui);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--lamp);
+  letter-spacing: 0.12em;
+}
+
+.atlas-sky {
+  display: block;
+  margin: 4px auto 2px;
+}
+
+.atlas-sky line {
+  fill: none;
+  stroke: #8a6a2e;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: atlas-stitch 1.15s ease forwards;
+}
+
+.atlas-sky .atlas-star {
+  fill: #2c2416;
+  opacity: 0;
+  animation: atlas-star 0.4s ease forwards;
+}
+
+@keyframes atlas-stitch {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes atlas-star {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .epilogue-metrics {
